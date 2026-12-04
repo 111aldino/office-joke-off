@@ -7,7 +7,13 @@ import sys
 import tempfile
 from pathlib import Path
 
-from main import JOKE
+from main import (
+    JOKE,
+    EntryValidationError,
+    build_entry_text,
+    validate_entry_text,
+    write_entry,
+)
 
 
 def test_length_gate():
@@ -44,3 +50,37 @@ def test_program_writes_entry_file():
         # UTF-8 round-trip and gate check on the file contents.
         assert 1 <= len(written) <= 199
         assert re.fullmatch(r"[^\r\n]+", written)
+
+
+def test_build_entry_text_returns_validated_joke():
+    assert build_entry_text() == JOKE
+
+
+def test_validate_accepts_gate_boundaries():
+    assert validate_entry_text("a") == "a"
+    assert validate_entry_text("x" * 199) == "x" * 199
+
+
+def test_validate_rejects_empty_and_whitespace():
+    for bad in ("", "   ", "\t "):
+        try:
+            validate_entry_text(bad)
+        except EntryValidationError:
+            continue
+        raise AssertionError(f"expected rejection for {bad!r}")
+
+
+def test_validate_rejects_too_long_and_multiline():
+    for bad in ("x" * 200, "line one\nline two", "a\rb"):
+        try:
+            validate_entry_text(bad)
+        except EntryValidationError:
+            continue
+        raise AssertionError(f"expected rejection for {bad!r}")
+
+
+def test_write_entry_writes_validated_file():
+    with tempfile.TemporaryDirectory() as tmp:
+        path = write_entry(Path(tmp) / "nested")
+        assert path.name == "entry.txt"
+        assert path.read_text(encoding="utf-8") == JOKE
